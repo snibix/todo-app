@@ -19,7 +19,8 @@ public class Task {
     private String title;
     @Column(name = "description")
     private String desc;
-    private boolean status = false;
+    @Enumerated(EnumType.STRING)
+    private TaskStatus status ;
     private Date echeance;
     private String imgUrl;
 
