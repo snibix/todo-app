@@ -28,12 +28,8 @@ public class TaskService {
        return taskRepository.findById(id).orElse(null);
     }
 
-    public Task updateTask(Task task,int id){
-        Task existingTask = getTaskById(id);
-        if(existingTask != null) {
-            task.setId(id);
-            return taskRepository.save(task);
-        }
-        return null;
+    public Task updateTask(Task task,Integer id){
+        task.setId(id);
+        return taskRepository.save(task);
     }
 }
