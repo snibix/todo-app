@@ -1,0 +1,94 @@
+import { useState } from "react";
+import { type Task, COLUMNS, mockTasks } from "../types/task";
+import KanbanColumn from "./KanbanColumn";
+import TaskModal from "./TaskModal";
+
+export default function KanbanBoard() {
+  const [tasks, setTasks] = useState<Task[]>(mockTasks);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
+
+  const handleDelete = (id: number) => {
+    setTasks(tasks.filter(t => t.id !== id));
+  };
+
+  const handleEdit = (task: Task) => {
+    setEditingTask(task);
+    setModalOpen(true);
+  };
+
+  const handleMove = (id: number, direction: "left" | "right") => {
+    setTasks(tasks.map(t => {
+      if (t.id !== id) return t;
+      const currentIndex = COLUMNS.findIndex(c => c.id === t.status);
+      const newIndex = direction === "left" ? currentIndex - 1 : currentIndex + 1;
+      if (newIndex < 0 || newIndex >= COLUMNS.length) return t;
+      return { ...t, status: COLUMNS[newIndex].id };
+    }));
+  };
+
+  const handleSave = (formData: Omit<Task, "id">) => {
+    if (editingTask) {
+      setTasks(tasks.map(t => t.id === editingTask.id ? { ...formData, id: editingTask.id } : t));
+    } else {
+      setTasks([...tasks, { ...formData, id: Date.now() }]);
+    }
+    setEditingTask(null);
+  };
+
+  const openNewModal = () => {
+    setEditingTask(null);
+    setModalOpen(true);
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 font-sans">
+      {/* Header */}
+      <div className="bg-white border-b border-slate-100 px-8 py-5">
+        <div className="max-w-7xl mx-auto flex items-center justify-between">
+          <div>
+            <h1 className="text-xl font-bold text-slate-900 tracking-tight">Tableau de bord</h1>
+            <p className="text-sm text-slate-400 mt-0.5">{tasks.length} tâche{tasks.length > 1 ? "s" : ""} au total</p>
+          </div>
+          <button
+            onClick={openNewModal}
+            className="flex items-center gap-2 px-4 py-2.5 bg-slate-900 text-white text-sm font-medium rounded-xl hover:bg-slate-700 transition-colors"
+          >
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+            </svg>
+            Nouvelle tâche
+          </button>
+        </div>
+      </div>
+
+      {/* Kanban Board */}
+      <div className="max-w-7xl mx-auto px-8 py-8">
+        <div className="grid grid-cols-4 gap-5">
+          {COLUMNS.map(col => (
+            <KanbanColumn
+              key={col.id}
+              id={col.id}
+              label={col.label}
+              color={col.color}
+              dot={col.dot}
+              tasks={tasks.filter(t => t.status === col.id)}
+              onDelete={handleDelete}
+              onEdit={handleEdit}
+              onMove={handleMove}
+            />
+          ))}
+        </div>
+      </div>
+
+      {/* Modal */}
+      {modalOpen && (
+        <TaskModal
+          task={editingTask}
+          onSave={handleSave}
+          onClose={() => { setModalOpen(false); setEditingTask(null); }}
+        />
+      )}
+    </div>
+  );
+}
