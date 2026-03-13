@@ -1,46 +1,67 @@
-import { useState } from "react";
-import { type Task, COLUMNS, mockTasks } from "../types/task";
+import {useEffect, useState} from "react";
+import { type Task, COLUMNS } from "../types/task";
 import KanbanColumn from "./KanbanColumn";
 import TaskModal from "./TaskModal";
+import {taskService} from "../services/taskService.ts";
 
 export default function KanbanBoard() {
-  const [tasks, setTasks] = useState<Task[]>(mockTasks);
+  const [tasks, setTasks] = useState<Task[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
 
-  const handleDelete = (id: number) => {
-    setTasks(tasks.filter(t => t.id !== id));
+
+  const handleSave = async (formData: Omit<Task, "id">) => {
+    console.log(formData);
+    if (editingTask) {
+      // UPDATE → on envoie au backend et on récupère la tâche mise à jour
+      const updated = await taskService.update(editingTask.id,formData);
+      setTasks(tasks.map(t => t.id === editingTask.id ? updated : t ));
+      console.log(formData);
+    } else {
+      const created = await taskService.create(formData);
+      setTasks([...tasks,created]);
+    }
+    setEditingTask(null);
   };
+
+  const handleDelete = async (id: number) => {
+    await taskService.delete(id);
+    setTasks(tasks.filter(t => t.id !== id));}
 
   const handleEdit = (task: Task) => {
     setEditingTask(task);
     setModalOpen(true);
   };
 
-  const handleMove = (id: number, direction: "left" | "right") => {
-    setTasks(tasks.map(t => {
-      if (t.id !== id) return t;
-      const currentIndex = COLUMNS.findIndex(c => c.id === t.status);
-      const newIndex = direction === "left" ? currentIndex - 1 : currentIndex + 1;
-      if (newIndex < 0 || newIndex >= COLUMNS.length) return t;
-      return { ...t, status: COLUMNS[newIndex].id };
-    }));
+  const handleMove = async (id: number, direction: "left" | "right") => {
+    const task = tasks.find(t => t.id === id);
+    if (!task) return;
+
+    const currentIndex = COLUMNS.findIndex(c => c.id === task.status);
+    const newIndex = direction === "left" ? currentIndex - 1 : currentIndex + 1;
+    if (newIndex < 0 || newIndex >= COLUMNS.length) return;
+
+    const updatedTask = { ...task, status: COLUMNS[newIndex].id };
+    const updated = await taskService.update(id,updatedTask);
+    setTasks(tasks.map(t => t.id === id ? updated : t ));
+    // 4. setTasks
   };
 
-  const handleSave = (formData: Omit<Task, "id">) => {
-    if (editingTask) {
-      setTasks(tasks.map(t => t.id === editingTask.id ? { ...formData, id: editingTask.id } : t));
-    } else {
-      setTasks([...tasks, { ...formData, id: Date.now() }]);
-    }
-    setEditingTask(null);
-  };
+
 
   const openNewModal = () => {
     setEditingTask(null);
     setModalOpen(true);
   };
 
+  useEffect(()=> {
+
+    const fetchTask = async () =>{
+      const res = await taskService.getAll();
+      setTasks(res);
+    }
+  fetchTask()
+  },[])
   return (
     <div className="min-h-screen bg-slate-50 font-sans">
       {/* Header */}
